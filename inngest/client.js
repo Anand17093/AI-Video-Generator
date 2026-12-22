@@ -1,10 +1,5 @@
-// import { Inngest } from "inngest";
-
-// // Create a client to send and receive events
-// export const inngest = new Inngest({ id: "ai-video-generator" });
 import { Inngest } from "inngest";
 
-export const inngest = new Inngest({
-  id: "ai-video-generator",
-  eventKey: "ai-video-generator",
-});
+// In production the SDK reads INNGEST_EVENT_KEY and INNGEST_SIGNING_KEY from
+// the environment. Locally, run `npx inngest-cli dev`; no keys are needed.
+export const inngest = new Inngest({ id: "ai-video-generator" });
