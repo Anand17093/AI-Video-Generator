@@ -10,7 +10,9 @@ export default function Hero() {
             Create, edit, and publish engaging videos with ease!
         </p>
         <div className='mt-7 gap-8 flex'>
-            <Button size='lg' variant="secondary">Explore</Button>
+            <Button size='lg' variant="secondary" asChild>
+                <a href="https://github.com/Anand17093/AI-Video-Generator" target="_blank" rel="noopener noreferrer">View code</a>
+            </Button>
             <Authentication>
                  <Button size='lg'>Get Started</Button>
             </Authentication>

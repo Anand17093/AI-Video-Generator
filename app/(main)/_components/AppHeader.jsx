@@ -1,7 +1,6 @@
 "use client"
 import { useAuthContext } from '@/app/provider'
 import { SidebarTrigger } from '@/components/ui/sidebar'
-import Image from 'next/image';
 import React from 'react'
 
 export default function AppHeader() {
@@ -9,13 +8,10 @@ export default function AppHeader() {
   return (
     <div className='p-3 flex justify-between items-center'>
         <SidebarTrigger/>
-        <Image
-                     src={user?.photoURL}
-                     alt="userImage"
-                     width={40}
-                     height={40}
-                     className="rounded-full"
-                   />
+        {user?.pictureUrl && (
+          <img src={user.pictureUrl} alt="Your profile" width={40} height={40}
+            referrerPolicy="no-referrer" className="rounded-full" />
+        )}
     </div>
   )
 }

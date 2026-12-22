@@ -92,3 +92,13 @@ export const UpdateDownloadUrl = mutation({
     return true;
   },
 });
+
+export const GenerateUploadUrl = mutation({
+  args: {},
+  handler: async (ctx) => ctx.storage.generateUploadUrl(),
+});
+
+export const GetFileUrl = query({
+  args: { storageId: v.id("_storage") },
+  handler: async (ctx, args) => ctx.storage.getUrl(args.storageId),
+});
