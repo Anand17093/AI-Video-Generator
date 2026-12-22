@@ -1,0 +1,25 @@
+# Checks both live projects every day. GitHub emails the repo owner on failure.
+name: Health check
+
+on:
+  schedule:
+    - cron: "43 4 * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: AI Video Generator
+            url: https://ai-video-generator-6b1a.vercel.app/api/health
+          - name: Cortex AI
+            url: https://cortex-auth-yed8.onrender.com/api/health
+    name: ${{ matrix.name }}
+    steps:
+      - name: Check
+        run: curl --silent --show-error --fail-with-body --max-time 150 --retry 4 --retry-delay 30 --retry-all-errors "${{ matrix.url }}"

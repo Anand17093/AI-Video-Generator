@@ -5,16 +5,29 @@ const ai = new GoogleGenAI({
 });
 
 // This model is currently working
-const MODEL = "models/gemini-3.1-flash-lite";
+// Google retires models. If the first one stops working, the "latest" names
+// always point at a current model.
+export const GEMINI_MODELS = ["gemini-3.1-flash-lite", "gemini-flash-lite-latest", "gemini-flash-latest"];
 
 async function callGemini(promptText) {
-  const result = await ai.models.generateContent({
-    model: MODEL,
-    contents: promptText,
-    config: {
-      responseMimeType: "application/json",
-    },
-  });
+  let result;
+  let lastError;
+  for (const model of GEMINI_MODELS) {
+    try {
+      result = await ai.models.generateContent({
+        model,
+        contents: promptText,
+        config: {
+          responseMimeType: "application/json",
+        },
+      });
+      break;
+    } catch (error) {
+      console.error(`Gemini model ${model} failed:`, error.message);
+      lastError = error;
+    }
+  }
+  if (!result) throw lastError;
 
   const text =
     result.text ||

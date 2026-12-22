@@ -10,8 +10,9 @@ import Image from 'next/image';
 import Link from 'next/link';
 import React, { useEffect, useState } from 'react'
 
-// Generation takes a few minutes. After 45 minutes it has failed.
-const GIVE_UP_MS = 45 * 60 * 1000;
+// Generation takes a few minutes. After 30 minutes it has failed, and
+// failed videos are not listed.
+const GIVE_UP_MS = 30 * 60 * 1000;
 const isGenerating=(video)=>
     video.status=='pending' && Date.now()-video._creationTime < GIVE_UP_MS;
 
@@ -28,7 +29,7 @@ function VideoList() {
             try{
                 const result= await convex.query(api.videoData.GetUserVidoes,{ uid:user._id });
                 if(!active) return;
-                setVideoList(result);
+                setVideoList(result.filter((video)=>video.status=='completed' || isGenerating(video)));
                 if(result.some(isGenerating)) timer=setTimeout(load,5000);
             }catch(error){
                 console.error(error);
@@ -55,9 +56,8 @@ function VideoList() {
                 <div className='relative'>
                     {video?.status=='completed'?<Image src={video?.images[0]} alt={video?.title} width={500} height={500} className='w-full object-cover rounded-xl aspect-[2/3]' unoptimized />:
                     <div className='aspect-[2/3] p-5 w-full rounded-xl bg-slate-900 flex items-center justify-center gap-2'>
-                        {isGenerating(video)
-                            ? <><RefreshCcw className='animate-spin'/><h2>Generating...</h2></>
-                            : <h2 className='text-gray-400 text-center'>Generation failed. Please create it again.</h2>}
+                        <RefreshCcw className='animate-spin'/>
+                        <h2>Generating...</h2>
                     </div>}
                     <div className='absolute bottom-3 px-5 w-full'>
                         <h2>{video?.title}</h2>
