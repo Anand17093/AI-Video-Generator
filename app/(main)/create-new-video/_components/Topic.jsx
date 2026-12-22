@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Textarea } from "@/components/ui/textarea"
 import { Loader2Icon, SparklesIcon } from 'lucide-react';
 import axios from 'axios';
+import { toast } from 'sonner';
 import { useAuthContext } from '@/app/provider';
 const suggestions = [
   "Mental Maths",
@@ -44,6 +45,10 @@ export default function Topic({onHandleInputChange}) {
       toast('Please add more credits!')
       return;
     }
+    if(!selectedTopic?.trim()){
+      toast.error('Choose or type a topic first.');
+      return;
+    }
   try {
     setLoading(true);
     const result = await axios.post('/api/generate-script', {
@@ -58,6 +63,7 @@ export default function Topic({onHandleInputChange}) {
     }
   } catch (error) {
     console.error("Client error:", error.response?.data || error.message);
+    toast.error("Script generation failed. Please try again.");
   }
    setLoading(false);
 };
@@ -104,6 +110,7 @@ export default function Topic({onHandleInputChange}) {
       </h2>
       <Textarea placeholder="Enter your topic" 
       onChange={(event)=>{
+        setSelectedTopic(event.target.value);
         onHandleInputChange('topic',event.target.value);
       }}/>
     </div>

@@ -78,7 +78,7 @@ function Billing() {
     console.log(`Buying ${credits} credits for ${cost} USD`);
     // Add your purchase logic here
   };
-  const UpdateUserCredits=useMutation(api.users.UpdateUserCredits)
+  const UpdateUserCredits=useMutation(api.users.UpdateUserCredit)
   const onPaymentSuccess=async (cost,credits)=>{
     const result = await UpdateUserCredits({
       uid:user?._id,

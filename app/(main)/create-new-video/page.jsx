@@ -8,6 +8,8 @@ import { Loader2Icon, WandSparkles } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import Preview from './_components/Preview';
 import axios from 'axios';
+import { toast } from 'sonner';
+import { useRouter } from 'next/navigation';
 import { useMutation } from 'convex/react';
 import { useAuthContext } from '@/app/provider';
 import { api } from '@/convex/_generated/api';
@@ -15,8 +17,9 @@ import { api } from '@/convex/_generated/api';
 export default function CreateNewVideo() {
   const [formData,setFormData]=useState({});
   const CreateInitialVideoRecord = useMutation(api.videoData.CreateVideoData);
-  const {user}= useAuthContext();
-  const [loading,setLoading]=useState();
+  const {user, setUser}= useAuthContext();
+  const [loading,setLoading]=useState(false);
+  const router = useRouter();
 
   const onHandleInputChange=(fieldName,fieldValue)=>{
     setFormData(prev=>({
@@ -31,35 +34,40 @@ export default function CreateNewVideo() {
     //   console.log("Error","Enter All Fields");
     //   return ;
     // }
-    if(user?.credits <=0 ){
+    if(!user){
+      toast.error('Your account is not loaded yet. Please refresh and try again.');
+      return;
+    }
+    if(user.credits <=0 ){
       toast('Please add more credits!')
       return;
     }
     if (!formData?.topic || !formData?.videostyle || !formData?.caption || !formData?.voice || !formData?.script) {
-  console.log("Error", "Enter All Fields");
+  toast.error("Pick a topic, script, style, voice and caption first.");
   return;
 }
 setLoading(true);
-//Save Video Data first
-const resp = await CreateInitialVideoRecord({
-    title: formData.title,
-    topic : formData.topic,
-    script : formData.script,
-    videostyle : formData.videostyle,
-    caption : formData.caption,
-    voice : formData.voice,
-    uid : user?._id,
-    createdBy : user?.email,
-    credits:user?.credits
-});
-console.log(resp);
-
-    const result = await axios.post('/api/generate-video-data',{
-      ...formData,
-      recordId:resp,
-    });
-    console.log(result);
-  setLoading(false);
+    try {
+      const recordId = await CreateInitialVideoRecord({
+        title: formData.title,
+        topic: formData.topic,
+        script: formData.script,
+        videostyle: formData.videostyle,
+        caption: formData.caption,
+        voice: formData.voice,
+        uid: user._id,
+        createdBy: user.email,
+        credits: user.credits,
+      });
+      setUser(prev => ({ ...prev, credits: prev.credits - 1 }));
+      await axios.post('/api/generate-video-data', { ...formData, recordId });
+      router.push('/dashboard');
+    } catch (error) {
+      console.error(error);
+      toast.error('Could not start the video. Please try again.');
+    } finally {
+      setLoading(false);
+    }
   }
    
   return (

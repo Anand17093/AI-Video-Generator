@@ -7,17 +7,17 @@ import { useAuthContext } from '../provider'
 import { useRouter } from 'next/navigation'
 
 function DashboardProvider({children}) {
-  const {user}=useAuthContext();
-  const router=useRouter();
-  useEffect(()=>{
-    user && CheckUserAuthenticated();
-  },[user]);
+  const { firebaseUser, loading } = useAuthContext();
+  const router = useRouter();
 
-const CheckUserAuthenticated=()=>{
-  if(!user){
-    router.replace('/');
+  useEffect(() => {
+    if (!loading && !firebaseUser) router.replace('/');
+  }, [loading, firebaseUser, router]);
+
+  if (loading || !firebaseUser) {
+    return <p className='p-10 text-gray-400'>Loading...</p>;
   }
-}
+
   return (
     <SidebarProvider>
       <AppSidebar/>

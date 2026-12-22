@@ -545,15 +545,7 @@ import { generateImageScripts } from "@/app/configs/AiModel";
 import { ConvexHttpClient } from "convex/browser";
 import { api } from "@/convex/_generated/api";
 import { generateSpeech } from "@/lib/deepgramTTS";
-import { downloadImage } from "@/lib/downloadImage";
-import path from "path";
-import fs from "fs";
-
-import { bundle } from "@remotion/bundler";
-import {
-  renderMedia,
-  selectComposition,
-} from "@remotion/renderer";
+import { uploadToConvex } from "@/lib/convexStorage";
 
 const ImagePromptScript = `
 Generate Image prompt of {style} style with all details for each scene for 30 seconds video : script : {script}
@@ -576,111 +568,56 @@ export const helloWorld = inngest.createFunction(
   },
 );
 
-const BASE_URL = process.env.NEXT_PUBLIC_BASE_URL;
-
 export const GenerateVideoData = inngest.createFunction(
-  { id: 'generate-video-data' },
-  { event: 'generate-video-data' },
+  { id: "generate-video-data" },
+  { event: "generate-video-data" },
   async ({ event, step }) => {
-
-    const { script, topic, title, caption, videostyle, voice, recordId } = event?.data;
+    const { script, videostyle, recordId } = event?.data;
     const convex = new ConvexHttpClient(process.env.NEXT_PUBLIC_CONVEX_URL);
 
-    // 1. Generate Audio File
-    const GenerateAudioFile = await step.run(
-      "GenerateAudioFile",
-      async () => {
-        return await generateSpeech(script, recordId);
-      }
+    const audioUrl = await step.run("GenerateAudioFile", async () => {
+      const audio = await generateSpeech(script);
+      return uploadToConvex(convex, audio, "audio/mpeg");
+    });
+
+    const captions = await step.run("generateCaptions", async () => {
+      const deepgram = createClient(process.env.NEXT_PUBLIC_DEEPGRAM_API_KEY);
+      const { result, error } = await deepgram.listen.prerecorded.transcribeUrl(
+        { url: audioUrl },
+        { model: "nova-3", smart_format: true }
+      );
+      if (error) throw error;
+      return result.results.channels[0].alternatives[0].words;
+    });
+
+    const prompts = await step.run("generateImagePrompt", () =>
+      generateImageScripts(
+        ImagePromptScript.replace("{style}", videostyle).replace("{script}", script)
+      )
     );
-    console.log(GenerateAudioFile);
 
-    // 2. Generate Captions
-    const GenerateCaptions = await step.run(
-      "generateCaptions",
-      async () => {
-        const deepgram = createClient(process.env.NEXT_PUBLIC_DEEPGRAM_API_KEY);
-        const fs = await import("fs");
-        const audioBuffer = fs.readFileSync(GenerateAudioFile.localPath);
-
-        const { result, error } =
-          await deepgram.listen.prerecorded.transcribeFile(
-            audioBuffer,
-            {
-              model: "nova-3",
-              smart_format: true,
-            }
+    // One step per image, so a failed image retries alone and each
+    // request stays short.
+    const images = [];
+    for (const [index, { imagePrompt }] of prompts.entries()) {
+      images.push(
+        await step.run(`generateImage-${index}`, async () => {
+          const { data, headers } = await axios.get(
+            `https://image.pollinations.ai/prompt/${encodeURIComponent(imagePrompt)}?width=1024&height=1024&nologo=true`,
+            { responseType: "arraybuffer" }
           );
+          return uploadToConvex(convex, data, headers["content-type"] || "image/jpeg");
+        })
+      );
+    }
 
-        if (error) {
-          console.error(error);
-          throw error;
-        }
-
-        return result.results.channels[0].alternatives[0].words;
-      }
+    return step.run("UpdateDB", () =>
+      convex.mutation(api.videoData.UpdateVideoRecord, {
+        recordId,
+        audioUrl,
+        captionJson: captions,
+        images,
+      })
     );
-
-    // 3. Generate Image Prompts
-    const GenerateImagePrompts = await step.run(
-      "generateImagePrompt",
-      async () => {
-        const FINAL_PROMPT = ImagePromptScript.replace('{style}', videostyle).replace('{script}', script);
-        const result = await generateImageScripts(FINAL_PROMPT);
-        return result;
-      }
-    );
-
-    // 4. Generate Images
-    const GenerateImages = await step.run(
-      "generateImages",
-      async () => {
-        const images = [];
-
-        for (const element of GenerateImagePrompts) {
-          const result = await axios.post(
-            process.env.NEXT_PUBLIC_HOST + "/api/generate-image",
-            {
-              width: 1024,
-              height: 1024,
-              input: element.imagePrompt,
-              model: "sdxl",
-              aspectRatio: "1:1",
-            }
-          );
-
-          console.log("Generated image URL:", result.data.image);
-
-          const downloaded = await downloadImage(result.data.image);
-          console.log(downloaded);
-
-          images.push(downloaded.publicUrl);
-
-          await new Promise((resolve) => setTimeout(resolve, 2000));
-        }
-
-        return images;
-      }
-    );
-
-    // 5. Save to DB
-    const UpdateDB = await step.run(
-      "UpdateDB",
-      async () => {
-        const result = await convex.mutation(
-          api.videoData.UpdateVideoRecord,
-          {
-            recordId,
-            audioUrl: GenerateAudioFile.publicUrl,
-            captionJson: GenerateCaptions,
-            images: GenerateImages,
-          }
-        );
-
-        return result;
-      }
-    );
-
-    return UpdateDB;
   }
 );

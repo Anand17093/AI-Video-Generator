@@ -10,25 +10,40 @@ import { AuthContext } from "./_context/AuthContext";
 import { ThemeProvider as NextThemesProvider } from "next-themes";
 export default function Provider({ children }) {
   const [firebaseUser, setFirebaseUser] = useState();
+  const [loading, setLoading] = useState(true);
   const [dbUser, setDbUser] = useState(); // Convex DB user (with credits)
   const CreateUser = useMutation(api.users.CreateNewUser);
 
   useEffect(() => { // when user refreshes they remain logged in and authenticated
     const unsubscribe = onAuthStateChanged(auth, async (user) => {
-      if (!user || !user.email) return;
+      if (!user || !user.email) {
+        setFirebaseUser(null);
+        setDbUser(undefined);
+        setLoading(false);
+        return;
+      }
+
+      setLoading(true);
 
       setFirebaseUser(user);
 
       try {
-        const result = await CreateUser({
+        // Convex retries silently when it is unreachable, so give up after 15s.
+        const timeout = new Promise((_, reject) =>
+          setTimeout(() => reject(new Error("Convex timed out")), 15000)
+        );
+        const result = await Promise.race([timeout, CreateUser({
           name: user.displayName || "No Name",
           email: user.email,
           pictureUrl: user.photoURL || "",
-        });
+        })]);
         console.log("Convex user created or returned:", result);
         setDbUser(result); // <-- store this
       } catch (err) {
         console.error("Convex CreateUser error:", err);
+        toast.error("Signed in, but the database could not be reached.");
+      } finally {
+        setLoading(false);
       }
     });
 
@@ -36,7 +51,7 @@ export default function Provider({ children }) {
   }, [CreateUser]);
 
   return (
-    <AuthContext.Provider value={{ user: dbUser }}>
+    <AuthContext.Provider value={{ user: dbUser, setUser: setDbUser, firebaseUser, loading }}>
       <PayPalScriptProvider options ={{clientId:process.env.NEXT_PUBLIC_PAYPAL_CLIENT_ID}}>      <NextThemesProvider
         attribute="class"
         defaultTheme="dark"
@@ -50,6 +65,7 @@ export default function Provider({ children }) {
   );
 }
 import { useContext } from "react";
+import { toast } from "sonner";
 import { onAuthStateChanged } from "firebase/auth";
 import { auth } from "./configs/firebaseConfig";
 import { PayPalScriptProvider } from "@paypal/react-paypal-js";
