@@ -40,6 +40,7 @@ Create `.env.local`:
 | `NEXT_PUBLIC_DEEPGRAM_API_KEY` | Voiceover and captions |
 | `NEXT_PUBLIC_PAYPAL_CLIENT_ID` | Buying credits |
 | `INNGEST_EVENT_KEY`, `INNGEST_SIGNING_KEY` | Background jobs, production only |
+| `CONVEX_DEPLOY_KEY` | Deploys Convex functions on each production build, Vercel only |
 
 ## Known limitation
 
