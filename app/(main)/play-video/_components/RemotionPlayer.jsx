@@ -1,30 +1,21 @@
 "use client"
 
-import React, { useState } from 'react'
+import React from 'react'
 import { Player } from "@remotion/player";
 import RemotionComposition from '@/app/_components/RemotionComposition';
-import { useVideoConfig } from 'remotion';
-export default function RemotionPlayer({videoData}) {
-    // const [durationInFrames,setDurationInFrame]=useState(100);
+import { VIDEO, getDurationInFrames } from '@/lib/videoConfig';
+
+export default function RemotionPlayer({ videoData }) {
   return (
-    <div>
-        <Player
+    <Player
       component={RemotionComposition}
-      durationInFrames={videoData?.captionJson?Number(
-    (videoData?.captionJson?.[videoData?.captionJson?.length - 1]?.end * 30).toFixed(0)
-  ):200}
-      compositionWidth={720}
-      compositionHeight={1280}
-      fps={30}
+      durationInFrames={getDurationInFrames(videoData)}
+      compositionWidth={VIDEO.width}
+      compositionHeight={VIDEO.height}
+      fps={VIDEO.fps}
       controls
-      style={{
-        width:'25vw',
-        height:'70vh'
-      }}
-      inputProps={{
-        videoData:videoData
-      }}
+      style={{ height: '70vh', maxWidth: '100%', aspectRatio: '9 / 16' }}
+      inputProps={{ videoData }}
     />
-    </div>
   )
 }

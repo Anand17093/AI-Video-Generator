@@ -1,73 +1,59 @@
 "use client"
-import React, { useEffect } from 'react'
-import { AbsoluteFill, Audio, Img, interpolate, Sequence, useCurrentFrame, useVideoConfig } from 'remotion';
+import React from 'react'
+import { AbsoluteFill, Img, interpolate, Sequence, useCurrentFrame, useVideoConfig } from 'remotion';
+import { Audio } from '@remotion/media';
 
-export default function RemotionComposition({videoData}) {
+// Used by both the player and the MP4 export, so they always match.
+export default function RemotionComposition({ videoData }) {
+  const frame = useCurrentFrame();
+  const { fps, durationInFrames } = useVideoConfig();
+  const captions = videoData?.captionJson ?? [];
+  const images = videoData?.images ?? [];
 
-     const captions=videoData?.captionJson;
-        const {fps}=useVideoConfig();
-        const imageList = videoData?.images;
-        const frame=useCurrentFrame();
+  const time = frame / fps;
+  const caption = captions.find((item) => time >= item.start && time <= item.end);
 
-        useEffect(()=>{
-            videoData&&getDurationFrame();
-        },[videoData])
-        const getDurationFrame=()=>{
-            const totalDuration=captions[captions?.length-1]?.end*fps;
-            // setDurationInFrame(totalDuration)
-            return totalDuration
-        }
-        const getCurrentCaption=()=>{
-            const currentTime=frame/30;
-            const currentCaption=captions?.find((item)=>currentTime>=item.start && currentTime<=item?.end)
-            return currentCaption?currentCaption?.word:''
-        }
+  const captionStyle = videoData?.caption?.style || 'text-white text-3xl font-bold';
+
   return (
-    <div>
-        <AbsoluteFill>
-            {imageList?.map((item,index)=>{
-                const startTime = (index*getDurationFrame())/imageList?.length;
-                const duration=getDurationFrame();
+    <AbsoluteFill style={{ backgroundColor: 'black' }}>
+      {images.map((src, index) => {
+        const start = Math.round((index * durationInFrames) / images.length);
+        const scale = interpolate(
+          frame,
+          [start, start + durationInFrames / 2, start + durationInFrames],
+          index % 2 === 0 ? [1, 1.8, 1] : [1.8, 1, 1.8],
+          { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' }
+        );
+        return (
+          <Sequence key={index} from={start}>
+            <AbsoluteFill>
+              <Img
+                src={src}
+                style={{ width: '100%', height: '100%', objectFit: 'cover', transform: `scale(${scale})` }}
+              />
+            </AbsoluteFill>
+          </Sequence>
+        );
+      })}
+      {videoData?.audioUrl && <Audio src={videoData.audioUrl} />}
 
-                const scale=(index)=>interpolate(
-                    frame,
-                    [startTime,startTime+duration/2,startTime+duration],
-                    index%2==0?[1,1.8,1]:[1.8,1,1.8],
-                    {extrapolateLeft:'clamp',extrapolateRight:'clamp'}
-                )
-                return (
-                    <>
-                    <Sequence key={index} from={startTime} durationInFrames={getDurationFrame()}>
-                        <AbsoluteFill>
-                            <Img
-                            src={item}
-                            style={{
-                                width:'100%',
-                                height:'100%',
-                                objectFit:'cover',
-                                transform:`scale(${scale(index)})`
-                            }}
-                            />
-                        </AbsoluteFill>
-                    </Sequence>
-                    </>
-                )
-            })}
-            {videoData?.audioUrl&&<Audio src={videoData.audioUrl}/>}
-        </AbsoluteFill>
-
-        <AbsoluteFill
-        style={{
-            justifyContent:'center',
-            bottom:50,
-            height:150,
-            top:undefined,
-            textAlign:'center'
-        }}>
-            <h2  className={videoData?.caption?.style || 'text-white text-3xl font-bold'}>
-                {getCurrentCaption()}
-            </h2>
-        </AbsoluteFill>
-    </div>
+      <AbsoluteFill style={{ justifyContent: 'center', top: undefined, bottom: 50, height: 150, alignItems: 'center', textAlign: 'center' }}>
+        {caption && (
+          <h2
+            className={captionStyle}
+            style={{
+              transform: 'scale(1.8)',
+              // The exporter cannot draw Tailwind's oklab gradients.
+              ...(captionStyle.includes('bg-gradient') && {
+                backgroundImage: 'linear-gradient(to right, #c084fc, #ec4899)',
+              }),
+            }}
+          >
+            {caption.word}
+          </h2>
+        )}
+      </AbsoluteFill>
+    </AbsoluteFill>
   )
 }

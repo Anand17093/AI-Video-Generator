@@ -62,7 +62,7 @@ export const options = [
   { name: 'Watercolor', image: '/Watercolor.jpg' },
   { name: 'Cyberpunk', image: '/Cyberpunk.jpg' },
   { name: 'GTA', image: '/GTA.jpg' },
-  { name: 'Anime', image: '/Anime.jpg' },
+  { name: 'Anime', image: '/anime.jpg' },
 ]
 
 function VideoStyle({ onHandleInputChange }) {

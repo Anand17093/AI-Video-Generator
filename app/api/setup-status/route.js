@@ -4,6 +4,7 @@ import { put } from "@vercel/blob";
 import { api } from "@/convex/_generated/api";
 
 export const dynamic = "force-dynamic";
+export const maxDuration = 120;
 
 // Temporary: shows which services work. Never returns key values.
 export async function GET() {
@@ -42,6 +43,18 @@ export async function GET() {
   } catch (error) {
     status.storage = false;
     status.storageError = `${error.name}: ${String(error.message).slice(0, 160)}`;
+  }
+  status.imageKey = has("POLLINATIONS_API_KEY");
+  try {
+    const res = await fetch("https://image.pollinations.ai/prompt/a%20red%20kite%20in%20a%20blue%20sky?width=512&height=512&nologo=true");
+    status.image = {
+      status: res.status,
+      type: res.headers.get("content-type"),
+      retryAfter: res.headers.get("retry-after"),
+      body: res.ok ? undefined : (await res.text()).slice(0, 500),
+    };
+  } catch (error) {
+    status.image = String(error.message);
   }
   return NextResponse.json(status);
 }

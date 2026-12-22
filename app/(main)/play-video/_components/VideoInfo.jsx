@@ -1,128 +1,57 @@
+"use client"
 import { Button } from '@/components/ui/button'
-import { ArrowBigLeft, DownloadCloud } from 'lucide-react'
+import { ArrowBigLeft, DownloadCloud, Loader2Icon } from 'lucide-react'
 import Link from 'next/link'
-import React from 'react'
+import React, { useState } from 'react'
+import { toast } from 'sonner'
 
-// export default function VideoInfo({videoData}) {
-//   const handleDownload = () => {
-//     if (!videoData?.downloadUrl) {
-//       alert("No video available to download");
-//       return;
-//     }
+export default function VideoInfo({ videoData }) {
+  // null when idle, otherwise 0 to 100
+  const [progress, setProgress] = useState(null);
+  const exporting = progress !== null;
+  const ready = videoData?.status === 'completed';
 
-//     // Create a hidden link element
-//     const link = document.createElement("a");
-//     link.href = videoData?.downloadUrl; // URL of your video
-//     link.download = `${videoData?.title || "video"}.mp4`; // Default filename
-//     document.body.appendChild(link);
-//     link.click();
-//     document.body.removeChild(link);
-//   };
-//   return (
-export default function VideoInfo({videoData}) {
+  const handleDownload = async () => {
+    setProgress(0);
+    try {
+      const { exportVideo } = await import('@/lib/exportVideo');
+      const { blob, extension } = await exportVideo(videoData, (p) => setProgress(Math.round(p * 100)));
 
-  // const handleDownload = () => {
-  //   if (!videoData?.downloadUrl) {
-  //     alert("No video available to download");
-  //     return;
-  //   }
-
-  //   const link = document.createElement("a");
-  //   link.href = videoData.downloadUrl;
-  //   link.download = `${videoData.title || "video"}.mp4`;
-  //   document.body.appendChild(link);
-  //   link.click();
-  //   document.body.removeChild(link);
-  // };
-//   const handleDownload = async () => {
-//   // Already rendered? Just download it.
-//   if (videoData?.downloadUrl) {
-//     window.open(videoData.downloadUrl, "_blank");
-//     return;
-//   }
-
-//   try {
-//     const res = await fetch("/api/render-video", {
-//       method: "POST",
-//       headers: {
-//         "Content-Type": "application/json",
-//       },
-//       body: JSON.stringify({
-//         videoData,
-//       }),
-//     });
-
-//     const data = await res.json();
-
-//     console.log(data);
-
-//     if (!data.success) {
-//       alert(data.error || "Render failed");
-//       return;
-//     }
-
-//     // Download the newly rendered video
-//     window.open(data.downloadUrl, "_blank");
-//   } catch (err) {
-//     console.error(err);
-//     alert("Render failed");
-//   }
-// };
-
-const handleDownload = async () => {
-  // Already rendered?
-  if (videoData?.downloadUrl) {
-    window.open(videoData.downloadUrl, "_blank");
-    return;
-  }
-
-  try {
-    const res = await fetch("/api/render-video", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        videoData,
-      }),
-    });
-
-    const data = await res.json();
-
-    console.log(data);
-
-    if (!data.success) {
-      alert(data.error);
-      return;
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      const name = (videoData.title || videoData.topic || 'video').replace(/[^\p{L}\p{N}]+/gu, '-').slice(0, 60);
+      link.href = url;
+      link.download = `${name}.${extension}`;
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 60_000);
+      toast.success('Video downloaded.');
+    } catch (error) {
+      console.error(error);
+      toast.error(error.message || 'Could not export the video. Please try again.');
+    } finally {
+      setProgress(null);
     }
-
-    window.open(data.downloadUrl, "_blank");
-  } catch (err) {
-    console.error(err);
-    alert("Rendering failed");
-  }
-};
-  console.log("Video Data:", videoData);
+  };
 
   return (
     <div className='p-5 border rounded-xl'>
       <Link href={'/dashboard'}>
         <h2 className='flex gap-2 items-center'>
-            <ArrowBigLeft/>
-            Back to Dashboard
+          <ArrowBigLeft />
+          Back to Dashboard
         </h2>
-        </Link>
-        <div className='flex flex-col gap-3'>
-        <h2 className='mt-5'>Project Name:{videoData?.title}</h2>
-        <p className='text-gray-500'>Script:{videoData?.script}</p>
-        <h2>Video Style : {videoData?.videostyle}</h2>
-        {/* <Button><DownloadCloud/>Export & Download</Button> */}
-        
-        <Button onClick={handleDownload}>
-          <DownloadCloud className='mr-2' />
-          Export & Download
+      </Link>
+      <div className='flex flex-col gap-3'>
+        <h2 className='mt-5'>Project Name: {videoData?.title}</h2>
+        <p className='text-gray-500'>Script: {videoData?.script}</p>
+        <h2>Video Style: {videoData?.videostyle}</h2>
+
+        <Button onClick={handleDownload} disabled={!ready || exporting}>
+          {exporting ? <Loader2Icon className='mr-2 animate-spin' /> : <DownloadCloud className='mr-2' />}
+          {exporting ? `Exporting ${progress}%` : 'Export & Download'}
         </Button>
-        </div>
+        {exporting && <p className='text-sm text-gray-400'>Keep this tab open until the export finishes.</p>}
+      </div>
     </div>
   )
 }

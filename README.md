@@ -13,7 +13,7 @@ Turns a topic into a 15 to 30 second vertical video with an AI-written script, v
    - transcribes it to get word-level caption timings
    - writes one image prompt per scene with Gemini and generates the images with Pollinations
    - saves the audio and images in Vercel Blob
-4. Remotion plays the finished video in the browser, with captions in sync.
+4. Remotion plays the finished video in the browser, with captions in sync, and exports it as an MP4.
 
 Each image is its own job step, so if one fails, only that image is retried.
 
@@ -40,8 +40,10 @@ Create `.env.local`:
 | `NEXT_PUBLIC_DEEPGRAM_API_KEY` | Voiceover and captions |
 | `NEXT_PUBLIC_PAYPAL_CLIENT_ID` | Buying credits |
 | `INNGEST_EVENT_KEY`, `INNGEST_SIGNING_KEY` | Background jobs, production only |
+| `POLLINATIONS_API_KEY` | Faster images (optional) |
 | `BLOB_READ_WRITE_TOKEN` | Storing audio and images (Vercel Blob) |
 
-## Known limitation
+## Good to know
 
-Exporting an MP4 needs a server that can run Remotion's renderer, so it works locally but not on Vercel.
+- MP4 export runs in the browser with Remotion's web renderer. It needs an up-to-date Chrome, Edge, Firefox or Safari.
+- Without `POLLINATIONS_API_KEY`, images are limited to one every 45 seconds, so a video takes a few minutes.

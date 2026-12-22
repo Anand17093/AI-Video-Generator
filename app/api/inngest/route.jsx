@@ -5,7 +5,7 @@ import { serve } from "inngest/next";
 
 // Create an API that serves zero functions
 // Generating audio and images can take longer than the default limit.
-export const maxDuration = 60;
+export const maxDuration = 300;
 
 export const { GET, POST, PUT } = serve({
   client: inngest,

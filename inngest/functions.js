@@ -538,13 +538,13 @@
 // //     }
 // //   )
 
-import axios from "axios";
 import { inngest } from "./client";
 import { createClient } from "@deepgram/sdk";
 import { generateImageScripts } from "@/app/configs/AiModel";
 import { ConvexHttpClient } from "convex/browser";
 import { api } from "@/convex/_generated/api";
 import { generateSpeech } from "@/lib/deepgramTTS";
+import { generateImage, hasImageKey } from "@/lib/generateImage";
 import { uploadMedia } from "@/lib/mediaStorage";
 
 const ImagePromptScript = `
@@ -568,15 +568,26 @@ export const helloWorld = inngest.createFunction(
   },
 );
 
+// Backgrounds used only if the image service is unavailable.
+const STYLE_IMAGES = {
+  Realistic: "/realistic.jpg",
+  Cinematic: "/Cinematic.jpg",
+  Cartoon: "/Cartoon.jpg",
+  Watercolor: "/Watercolor.jpg",
+  Cyberpunk: "/Cyberpunk.jpg",
+  GTA: "/GTA.jpg",
+  Anime: "/anime.jpg",
+};
+
 export const GenerateVideoData = inngest.createFunction(
   { id: "generate-video-data" },
   { event: "generate-video-data" },
   async ({ event, step }) => {
-    const { script, videostyle, recordId } = event?.data;
+    const { script, videostyle, voice, recordId } = event?.data;
     const convex = new ConvexHttpClient(process.env.NEXT_PUBLIC_CONVEX_URL);
 
     const audioUrl = await step.run("GenerateAudioFile", async () => {
-      const audio = await generateSpeech(script);
+      const audio = await generateSpeech(script, voice);
       return uploadMedia(`audio/${recordId}.mp3`, audio, "audio/mpeg");
     });
 
@@ -596,24 +607,23 @@ export const GenerateVideoData = inngest.createFunction(
       )
     );
 
-    // One step per image, so a failed image retries alone and each
-    // request stays short.
+    // One step per image, so a failed image retries alone.
     const images = [];
     for (const [index, { imagePrompt }] of prompts.entries()) {
-      images.push(
-        await step.run(`generateImage-${index}`, async () => {
-          const { data, headers } = await axios.get(
-            `https://image.pollinations.ai/prompt/${encodeURIComponent(imagePrompt)}?width=1024&height=1024&nologo=true`,
-            { responseType: "arraybuffer" }
-          );
-          return uploadMedia(
-            `images/${recordId}-${index}.jpg`,
-            data,
-            headers["content-type"] || "image/jpeg"
-          );
-        })
-      );
+      if (index > 0 && !hasImageKey) await step.sleep(`imageLimit-${index}`, "50s");
+      try {
+        images.push(
+          await step.run(`generateImage-${index}`, async () => {
+            const { data, type } = await generateImage(imagePrompt);
+            return uploadMedia(`images/${recordId}-${index}.jpg`, data, type);
+          })
+        );
+      } catch {
+        // All retries failed. Finish the video with the images we have.
+        break;
+      }
     }
+    if (images.length === 0) images.push(STYLE_IMAGES[videostyle] ?? "/Cinematic.jpg");
 
     return step.run("UpdateDB", () =>
       convex.mutation(api.videoData.UpdateVideoRecord, {
