@@ -545,7 +545,7 @@ import { generateImageScripts } from "@/app/configs/AiModel";
 import { ConvexHttpClient } from "convex/browser";
 import { api } from "@/convex/_generated/api";
 import { generateSpeech } from "@/lib/deepgramTTS";
-import { uploadToConvex } from "@/lib/convexStorage";
+import { uploadMedia } from "@/lib/mediaStorage";
 
 const ImagePromptScript = `
 Generate Image prompt of {style} style with all details for each scene for 30 seconds video : script : {script}
@@ -577,7 +577,7 @@ export const GenerateVideoData = inngest.createFunction(
 
     const audioUrl = await step.run("GenerateAudioFile", async () => {
       const audio = await generateSpeech(script);
-      return uploadToConvex(convex, audio, "audio/mpeg");
+      return uploadMedia(`audio/${recordId}.mp3`, audio, "audio/mpeg");
     });
 
     const captions = await step.run("generateCaptions", async () => {
@@ -606,7 +606,11 @@ export const GenerateVideoData = inngest.createFunction(
             `https://image.pollinations.ai/prompt/${encodeURIComponent(imagePrompt)}?width=1024&height=1024&nologo=true`,
             { responseType: "arraybuffer" }
           );
-          return uploadToConvex(convex, data, headers["content-type"] || "image/jpeg");
+          return uploadMedia(
+            `images/${recordId}-${index}.jpg`,
+            data,
+            headers["content-type"] || "image/jpeg"
+          );
         })
       );
     }

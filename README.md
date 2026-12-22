@@ -12,20 +12,20 @@ Turns a topic into a 15 to 30 second vertical video with an AI-written script, v
    - creates the voiceover with Deepgram
    - transcribes it to get word-level caption timings
    - writes one image prompt per scene with Gemini and generates the images with Pollinations
-   - saves the audio and images in Convex file storage
+   - saves the audio and images in Vercel Blob
 4. Remotion plays the finished video in the browser, with captions in sync.
 
 Each image is its own job step, so if one fails, only that image is retried.
 
 ## Tech stack
 
-Next.js, Tailwind CSS, shadcn/ui, Convex, Firebase Authentication, Inngest, Gemini, Deepgram, Remotion, PayPal
+Next.js, Tailwind CSS, shadcn/ui, Convex, Vercel Blob, Firebase Authentication, Inngest, Gemini, Deepgram, Remotion, PayPal
 
 ## Run locally
 
 ```bash
 npm install
-npx convex dev          # database and file storage
+npx convex dev          # database
 npx inngest-cli dev     # background jobs
 npm run dev
 ```
@@ -40,7 +40,7 @@ Create `.env.local`:
 | `NEXT_PUBLIC_DEEPGRAM_API_KEY` | Voiceover and captions |
 | `NEXT_PUBLIC_PAYPAL_CLIENT_ID` | Buying credits |
 | `INNGEST_EVENT_KEY`, `INNGEST_SIGNING_KEY` | Background jobs, production only |
-| `CONVEX_DEPLOY_KEY` | Deploys Convex functions on each production build, Vercel only |
+| `BLOB_READ_WRITE_TOKEN` | Storing audio and images (Vercel Blob) |
 
 ## Known limitation
 
